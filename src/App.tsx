@@ -5,6 +5,7 @@ import ClothingDetail from '@/pages/ClothingDetail';
 import AddClothing from '@/pages/AddClothing';
 import EditClothing from '@/pages/EditClothing';
 import WashFilter from '@/pages/WashFilter';
+import LaundryBasket from '@/pages/LaundryBasket';
 import SymbolsGuide from '@/pages/SymbolsGuide';
 import Incidents from '@/pages/Incidents';
 import AddIncident from '@/pages/AddIncident';
@@ -21,6 +22,7 @@ export default function App() {
           <Route path="/clothing/:id" element={<ClothingDetail />} />
           <Route path="/clothing/:id/edit" element={<EditClothing />} />
           <Route path="/wash-filter" element={<WashFilter />} />
+          <Route path="/laundry-basket" element={<LaundryBasket />} />
           <Route path="/symbols" element={<SymbolsGuide />} />
           <Route path="/incidents" element={<Incidents />} />
           <Route path="/incidents/add" element={<AddIncident />} />

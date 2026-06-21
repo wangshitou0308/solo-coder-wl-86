@@ -1,15 +1,18 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import {
   Shirt,
+  ShoppingBasket,
   Filter,
   BookOpen,
   AlertTriangle,
   BarChart3,
   Plus,
 } from 'lucide-react';
+import { useClothingStore } from '@/store/clothingStore';
 
 const navItems = [
   { to: '/', icon: Shirt, label: '衣橱' },
+  { to: '/laundry-basket', icon: ShoppingBasket, label: '洗衣篮' },
   { to: '/wash-filter', icon: Filter, label: '洗涤筛选' },
   { to: '/symbols', icon: BookOpen, label: '符号图鉴' },
   { to: '/incidents', icon: AlertTriangle, label: '事故记录' },
@@ -17,6 +20,8 @@ const navItems = [
 ];
 
 export default function Layout() {
+  const basketCount = useClothingStore((s) => s.basketItemIds.length);
+
   return (
     <div className="min-h-screen bg-cotton fabric-texture flex">
       <aside className="hidden md:flex md:w-56 lg:w-64 flex-col bg-white/80 backdrop-blur-sm border-r border-warmgray-100 p-4 sticky top-0 h-screen">
@@ -32,7 +37,7 @@ export default function Layout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 ${
+                `flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 relative ${
                   isActive
                     ? 'bg-laundry-50 text-laundry-500 shadow-sm'
                     : 'text-warmgray-300 hover:bg-warmgray-50 hover:text-charcoal'
@@ -42,6 +47,11 @@ export default function Layout() {
             >
               <Icon size={18} />
               {label}
+              {to === '/laundry-basket' && basketCount > 0 && (
+                <span className="absolute right-2 bg-incident text-white text-xs w-5 h-5 rounded-full flex items-center justify-center">
+                  {basketCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -67,7 +77,7 @@ export default function Layout() {
               key={to}
               to={to}
               className={({ isActive }) =>
-                `flex flex-col items-center py-2 px-3 rounded-lg text-xs transition-colors ${
+                `flex flex-col items-center py-2 px-3 rounded-lg text-xs transition-colors relative ${
                   isActive
                     ? 'text-laundry-500'
                     : 'text-warmgray-300'
@@ -77,6 +87,11 @@ export default function Layout() {
             >
               <Icon size={20} />
               <span className="mt-0.5">{label}</span>
+              {to === '/laundry-basket' && basketCount > 0 && (
+                <span className="absolute top-1 right-1 bg-incident text-white text-xs w-4 h-4 rounded-full flex items-center justify-center text-[10px]">
+                  {basketCount}
+                </span>
+              )}
             </NavLink>
           ))}
         </div>

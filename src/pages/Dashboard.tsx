@@ -1,5 +1,13 @@
 import { useMemo } from 'react';
-import { Shirt, Droplets, AlertTriangle, TrendingUp, Download } from 'lucide-react';
+import {
+  Shirt,
+  Droplets,
+  AlertTriangle,
+  TrendingUp,
+  Download,
+  Bell,
+  Trash2,
+} from 'lucide-react';
 import {
   PieChart,
   Pie,
@@ -18,8 +26,14 @@ import {
 import { useClothingStore } from '@/store/clothingStore';
 import { useIncidentStore } from '@/store/incidentStore';
 import { exportCareManual } from '@/utils/pdfExport';
+import {
+  STATUS_LABELS,
+  STORAGE_STATUS_LABELS,
+  TAG_LABELS,
+} from '@/types';
+import type { ClothingStatus, StorageStatus, CustomTag } from '@/types';
 
-const FABRIC_KEYWORDS: { key: string; label: string }[] = [
+const FABRIC_KEYWORDS = [
   { key: '棉', label: '棉' },
   { key: '聚酯纤维', label: '聚酯纤维' },
   { key: '羊毛', label: '羊毛' },
@@ -41,20 +55,31 @@ const PIE_COLORS = [
   '#5BA3C4',
 ];
 
+const STATUS_COLORS: Record<string, string> = {
+  normal: '#22C55E',
+  needRepair: '#F59E0B',
+  needLint: '#A855F7',
+  pendingDryClean: '#3B82F6',
+  eliminated: '#9CA3AF',
+};
+
+const STORAGE_COLORS: Record<string, string> = {
+  inUse: '#22C55E',
+  stored: '#6B7280',
+  pendingStore: '#F59E0B',
+};
+
 const LAUNDRY_BLUE = '#7EC8E3';
 
 export default function Dashboard() {
-  const { clothing } = useClothingStore();
+  const { clothing, getClothingNeedingCare, getActiveClothing, getEliminatedClothing } = useClothingStore();
   const { incidents } = useIncidentStore();
 
-  const totalClothing = clothing.length;
+  const activeClothing = useMemo(() => getActiveClothing(), [getActiveClothing]);
+  const eliminatedClothing = useMemo(() => getEliminatedClothing(), [getEliminatedClothing]);
+  const careReminders = useMemo(() => getClothingNeedingCare(), [getClothingNeedingCare]);
 
-  const machineWashPct = useMemo(() => {
-    if (totalClothing === 0) return 0;
-    const count = clothing.filter((c) => c.washCare.machineWashable).length;
-    return Math.round((count / totalClothing) * 100);
-  }, [clothing, totalClothing]);
-
+  const totalClothing = activeClothing.length;
   const totalIncidents = incidents.length;
 
   const newThisMonth = useMemo(() => {
@@ -67,12 +92,16 @@ export default function Dashboard() {
     }).length;
   }, [clothing]);
 
+  const totalWashes = useMemo(() => {
+    return activeClothing.reduce((sum, c) => sum + c.washCount, 0);
+  }, [activeClothing]);
+
   const fabricData = useMemo(() => {
     const counts: Record<string, number> = {};
     FABRIC_KEYWORDS.forEach((f) => {
       counts[f.label] = 0;
     });
-    clothing.forEach((c) => {
+    activeClothing.forEach((c) => {
       const comp = c.fabricComposition;
       FABRIC_KEYWORDS.forEach((f) => {
         if (comp.includes(f.key)) {
@@ -84,23 +113,19 @@ export default function Dashboard() {
       name: f.label,
       value: counts[f.label],
     })).filter((d) => d.value > 0);
-  }, [clothing]);
+  }, [activeClothing]);
 
   const washData = useMemo(() => {
     let machine = 0;
     let hand = 0;
     let dryClean = 0;
-    clothing.forEach((c) => {
-      if (c.washCare.dryCleanSolvent === 'notAllowed' && c.washCare.machineWashable) {
+    activeClothing.forEach((c) => {
+      if (c.washCare.machineWashable) {
         machine++;
-      } else if (c.washCare.machineWashable) {
-        machine++;
-      }
-      if (!c.washCare.machineWashable && c.washCare.dryCleanSolvent === 'notAllowed') {
-        hand++;
-      }
-      if (c.washCare.dryCleanSolvent !== 'notAllowed' && !c.washCare.machineWashable) {
+      } else if (c.washCare.dryCleanSolvent !== 'notAllowed') {
         dryClean++;
+      } else {
+        hand++;
       }
     });
     return [
@@ -108,7 +133,43 @@ export default function Dashboard() {
       { name: '手洗', count: hand },
       { name: '干洗', count: dryClean },
     ];
-  }, [clothing]);
+  }, [activeClothing]);
+
+  const statusData = useMemo(() => {
+    const statuses: ClothingStatus[] = ['normal', 'needRepair', 'needLint', 'pendingDryClean'];
+    return statuses
+      .map((s) => ({
+        name: STATUS_LABELS[s],
+        value: activeClothing.filter((c) => c.status === s).length,
+      }))
+      .filter((d) => d.value > 0);
+  }, [activeClothing]);
+
+  const storageData = useMemo(() => {
+    const statuses: StorageStatus[] = ['inUse', 'stored', 'pendingStore'];
+    return statuses
+      .map((s) => ({
+        name: STORAGE_STATUS_LABELS[s],
+        value: activeClothing.filter((c) => c.storageStatus === s).length,
+      }))
+      .filter((d) => d.value > 0);
+  }, [activeClothing]);
+
+  const tagData = useMemo(() => {
+    const tagCounts: Record<string, number> = {};
+    activeClothing.forEach((c) => {
+      c.tags.forEach((tag) => {
+        tagCounts[tag] = (tagCounts[tag] || 0) + 1;
+      });
+    });
+    return Object.entries(tagCounts)
+      .map(([tag, count]) => ({
+        name: TAG_LABELS[tag as CustomTag] || tag,
+        value: count,
+      }))
+      .sort((a, b) => b.value - a.value)
+      .slice(0, 6);
+  }, [activeClothing]);
 
   const trendData = useMemo(() => {
     const months: { label: string; year: number; month: number }[] = [];
@@ -130,43 +191,28 @@ export default function Dashboard() {
         const d = new Date(inc.date);
         return d.getMonth() === m.month && d.getFullYear() === m.year;
       }).length;
+      const washCount = clothing.reduce((sum, c) => {
+        return sum + c.washRecords.filter((r) => {
+          const d = new Date(r.date);
+          return d.getMonth() === m.month && d.getFullYear() === m.year;
+        }).length;
+      }, 0);
       return {
         name: m.label,
         新增衣物: clothingCount,
         事故数: incidentCount,
+        洗涤次数: washCount,
       };
     });
   }, [clothing, incidents]);
 
   const stats = [
-    {
-      icon: Shirt,
-      label: '衣物总数',
-      value: totalClothing,
-      color: 'text-laundry-400',
-      bg: 'bg-laundry-50',
-    },
-    {
-      icon: Droplets,
-      label: '可机洗占比',
-      value: `${machineWashPct}%`,
-      color: 'text-laundry-500',
-      bg: 'bg-laundry-50',
-    },
-    {
-      icon: AlertTriangle,
-      label: '护理事故总数',
-      value: totalIncidents,
-      color: 'text-incident-dark',
-      bg: 'bg-incident',
-    },
-    {
-      icon: TrendingUp,
-      label: '本月新增',
-      value: newThisMonth,
-      color: 'text-laundry-400',
-      bg: 'bg-laundry-50',
-    },
+    { icon: Shirt, label: '衣物总数', value: totalClothing, color: 'text-laundry-400', bg: 'bg-laundry-50' },
+    { icon: Droplets, label: '累计洗涤', value: totalWashes, color: 'text-blue-500', bg: 'bg-blue-50' },
+    { icon: AlertTriangle, label: '护理事故总数', value: totalIncidents, color: 'text-incident-dark', bg: 'bg-incident' },
+    { icon: TrendingUp, label: '本月新增', value: newThisMonth, color: 'text-laundry-400', bg: 'bg-laundry-50' },
+    { icon: Bell, label: '护理提醒', value: careReminders.length, color: 'text-amber-500', bg: 'bg-amber-50' },
+    { icon: Trash2, label: '已淘汰', value: eliminatedClothing.length, color: 'text-gray-500', bg: 'bg-gray-100' },
   ];
 
   return (
@@ -182,7 +228,7 @@ export default function Dashboard() {
           导出护理手册PDF
         </button>
 
-        <div className="grid grid-cols-2 gap-3 mb-6">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-6">
           {stats.map((s) => (
             <div key={s.label} className="tag-card p-4">
               <div className={`inline-flex p-2 rounded-lg ${s.bg} mb-2`}>
@@ -194,36 +240,59 @@ export default function Dashboard() {
           ))}
         </div>
 
-        {fabricData.length > 0 && (
-          <div className="tag-card p-5 mb-6">
-            <h2 className="text-base font-semibold text-charcoal mb-4">面料成分分布</h2>
-            <ResponsiveContainer width="100%" height={220}>
-              <PieChart>
-                <Pie
-                  data={fabricData}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={50}
-                  outerRadius={85}
-                  paddingAngle={2}
-                  dataKey="value"
-                  label={({ name, percent }) =>
-                    `${name} ${(percent * 100).toFixed(0)}%`
-                  }
-                  labelLine={false}
-                >
-                  {fabricData.map((_, index) => (
-                    <Cell
-                      key={`cell-${index}`}
-                      fill={PIE_COLORS[index % PIE_COLORS.length]}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          {fabricData.length > 0 && (
+            <div className="tag-card p-5">
+              <h2 className="text-base font-semibold text-charcoal mb-4">面料成分分布</h2>
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie
+                    data={fabricData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={85}
+                    paddingAngle={2}
+                    dataKey="value"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    labelLine={false}
+                  >
+                    {fabricData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {tagData.length > 0 && (
+            <div className="tag-card p-5">
+              <h2 className="text-base font-semibold text-charcoal mb-4">标签分布</h2>
+              <ResponsiveContainer width="100%" height={220}>
+                <PieChart>
+                  <Pie
+                    data={tagData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={85}
+                    paddingAngle={2}
+                    dataKey="value"
+                    label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                    labelLine={false}
+                  >
+                    {tagData.map((_, index) => (
+                      <Cell key={`cell-${index}`} fill={PIE_COLORS[(index + 2) % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
 
         {clothing.length > 0 && (
           <div className="tag-card p-5 mb-6">
@@ -240,9 +309,79 @@ export default function Dashboard() {
           </div>
         )}
 
-        <div className="tag-card p-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          {statusData.length > 0 && (
+            <div className="tag-card p-5">
+              <h2 className="text-base font-semibold text-charcoal mb-4">衣物状态分布</h2>
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie
+                    data={statusData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={75}
+                    paddingAngle={2}
+                    dataKey="value"
+                    label={({ name, value }) => `${name} ${value}`}
+                    labelLine={false}
+                  >
+                    {statusData.map((entry, index) => {
+                      const statusKey = Object.keys(STATUS_LABELS).find(
+                        (k) => STATUS_LABELS[k as ClothingStatus] === entry.name
+                      );
+                      return (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={STATUS_COLORS[statusKey || 'normal']}
+                        />
+                      );
+                    })}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+
+          {storageData.length > 0 && (
+            <div className="tag-card p-5">
+              <h2 className="text-base font-semibold text-charcoal mb-4">收纳状态分布</h2>
+              <ResponsiveContainer width="100%" height={200}>
+                <PieChart>
+                  <Pie
+                    data={storageData}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={50}
+                    outerRadius={75}
+                    paddingAngle={2}
+                    dataKey="value"
+                    label={({ name, value }) => `${name} ${value}`}
+                    labelLine={false}
+                  >
+                    {storageData.map((entry, index) => {
+                      const statusKey = Object.keys(STORAGE_STATUS_LABELS).find(
+                        (k) => STORAGE_STATUS_LABELS[k as StorageStatus] === entry.name
+                      );
+                      return (
+                        <Cell
+                          key={`cell-${index}`}
+                          fill={STORAGE_COLORS[statusKey || 'inUse']}
+                        />
+                      );
+                    })}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+          )}
+        </div>
+
+        <div className="tag-card p-5 mb-6">
           <h2 className="text-base font-semibold text-charcoal mb-4">近6月趋势</h2>
-          <ResponsiveContainer width="100%" height={220}>
+          <ResponsiveContainer width="100%" height={250}>
             <LineChart data={trendData}>
               <CartesianGrid strokeDasharray="3 3" stroke="#E8E4DF" />
               <XAxis dataKey="name" tick={{ fontSize: 12 }} stroke="#B8B0A6" />
@@ -263,9 +402,43 @@ export default function Dashboard() {
                 strokeWidth={2}
                 dot={{ r: 4, fill: '#DC2626' }}
               />
+              <Line
+                type="monotone"
+                dataKey="洗涤次数"
+                stroke="#22C55E"
+                strokeWidth={2}
+                dot={{ r: 4, fill: '#22C55E' }}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
+
+        {careReminders.length > 0 && (
+          <div className="tag-card p-5">
+            <h2 className="text-base font-semibold text-charcoal mb-4 flex items-center gap-2">
+              <Bell className="w-5 h-5 text-amber-500" />
+              护理提醒
+            </h2>
+            <div className="space-y-2">
+              {careReminders.slice(0, 5).map((item) => (
+                <div key={item.id} className="flex items-center gap-3 p-3 bg-amber-50 rounded-xl">
+                  <div className="w-10 h-10 bg-amber-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <Shirt className="w-5 h-5 text-amber-600" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-medium text-charcoal truncate">{item.name}</p>
+                    <p className="text-xs text-amber-600">需要护理提醒</p>
+                  </div>
+                </div>
+              ))}
+              {careReminders.length > 5 && (
+                <p className="text-center text-xs text-warmgray-300 mt-2">
+                  还有 {careReminders.length - 5} 件衣物需要护理
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
