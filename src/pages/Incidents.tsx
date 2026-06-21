@@ -115,9 +115,10 @@ export default function Incidents() {
             {filtered.map((inc) => {
               const item = getClothingById(inc.clothingId);
               return (
-                <div
+                <Link
                   key={inc.id}
-                  className="tag-card p-4 border-l-4 border-incident-dark bg-incident"
+                  to={`/incidents/${inc.id}`}
+                  className="tag-card p-4 border-l-4 border-incident-dark bg-incident block"
                 >
                   <div className="flex items-start justify-between">
                     <div className="flex-1">
@@ -151,7 +152,7 @@ export default function Incidents() {
                       <ChevronRight size={16} className="text-warmgray-300" />
                     </div>
                   </div>
-                </div>
+                </Link>
               );
             })}
           </div>

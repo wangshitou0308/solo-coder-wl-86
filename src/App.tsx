@@ -8,6 +8,7 @@ import WashFilter from '@/pages/WashFilter';
 import SymbolsGuide from '@/pages/SymbolsGuide';
 import Incidents from '@/pages/Incidents';
 import AddIncident from '@/pages/AddIncident';
+import IncidentDetail from '@/pages/IncidentDetail';
 import Dashboard from '@/pages/Dashboard';
 
 export default function App() {
@@ -23,6 +24,7 @@ export default function App() {
           <Route path="/symbols" element={<SymbolsGuide />} />
           <Route path="/incidents" element={<Incidents />} />
           <Route path="/incidents/add" element={<AddIncident />} />
+          <Route path="/incidents/:id" element={<IncidentDetail />} />
           <Route path="/dashboard" element={<Dashboard />} />
         </Route>
       </Routes>

@@ -39,7 +39,7 @@ export default function ClothingDetail() {
         <div className="text-center">
           <Shirt className="w-16 h-16 text-warmgray-100 mx-auto mb-4" />
           <p className="text-warmgray-300 text-lg">未找到该衣物</p>
-          <Link to="/wardrobe" className="text-laundry-400 text-sm mt-2 inline-block hover:underline">
+          <Link to="/" className="text-laundry-400 text-sm mt-2 inline-block hover:underline">
             返回衣橱
           </Link>
         </div>
@@ -154,7 +154,7 @@ export default function ClothingDetail() {
                       .map((incident) => (
                         <Link
                           key={incident.id}
-                          to={`/incident/${incident.id}`}
+                          to={`/incidents/${incident.id}`}
                           className="relative pl-6 block group"
                         >
                           <div className="timeline-dot absolute left-0 top-1" />
